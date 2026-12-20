@@ -137,7 +137,7 @@ function build(n,cats){const used=new Set(),out=[];const add=l=>l.forEach(q=>{us
  return shuf(out).slice(0,n)}
 
 /* ---- views ---- */
-const NAV=[['home','Quiz'],['dash','Dashboard'],['flags','Flagged']];
+const NAV=[['home','Quiz'],['dash','Dashboard'],['review','Review'],['flags','Flagged']];
 function nav(){return `<nav aria-label="Main">${NAV.map(([v,t])=>`<button data-act="go" data-v="${v}" aria-current="${V.view===v||(v==='home'&&['quiz','done'].includes(V.view))}">${t}${v==='flags'&&Object.keys(S.flag).length?' ('+Object.keys(S.flag).length+')':''}</button>`).join('')}</nav>`}
 function home(){const seen=Object.keys(S.ans).length;
  const cc=c=>{const t=Q.filter(q=>q.cat===c);return `<button class="chip" data-act="cat" data-c="${esc(c)}" aria-pressed="${V.cats.includes(c)}">${esc(c)}<small>${t.filter(q=>!S.ans[q.id]).length} new</small></button>`};
@@ -168,7 +168,7 @@ function cheer(){const m=['Nice work!','You got it!','Brilliant!','Nailed it!','
 function done(){const t=V.res.length,c=V.res.filter(x=>x.ok).length,by={};V.res.forEach(x=>{(by[x.cat]=by[x.cat]||[0,0])[1]++;if(x.ok)by[x.cat][0]++});
  return `<h1>${V.res.length<V.qs.length?'Quiz ended early':'Quiz complete'}</h1><div class="stats"><div class="stat"><b>${c} / ${t}</b>correct</div><div class="stat"><b>${pct(c,t)}%</b>score</div></div>
 <div class="card"><h3>By subject</h3><table>${Object.entries(by).map(([k,[a,b]])=>`<tr><td>${esc(k)}</td><td>${a} / ${b}</td><td class="bw"><div class="bar"><i style="width:${pct(a,b)}%"></i></div></td></tr>`).join('')}</table></div>
-<p class="muted">Use the notepad to jot down anything you want to look up.</p><div class="row"><button class="btn" data-act="go" data-v="home">New quiz</button><button class="btn ghost" data-act="go" data-v="dash">Dashboard</button></div>`}
+<p class="muted">Use the notepad to jot down anything you want to look up.</p><div class="row"><button class="btn" data-act="go" data-v="home">New quiz</button><button class="btn ghost" data-act="rv" data-s="${V.sess.id}">Review answers</button><button class="btn ghost" data-act="go" data-v="dash">Dashboard</button></div>`}
 function tally(items){const o={t:[0,0],c:{},f:{mc:[0,0],fr:[0,0]}};items.forEach(x=>{o.t[1]++;const k=o.c[x.cat]=o.c[x.cat]||[0,0];k[1]++;o.f[x.type][1]++;if(x.ok){o.t[0]++;k[0]++;o.f[x.type][0]++}});return o}
 function dash(){const items=S.sess.flatMap(s=>s.items),T=tally(items),seen=Object.keys(S.ans).length,sess=S.sess.filter(s=>s.items.length);
  const row=(n,[a,b])=>`<tr><td>${esc(n)}</td><td>${a} / ${b}</td><td>${pct(a,b)}%</td><td class="bw"><div class="bar"><i style="width:${pct(a,b)}%"></i></div></td></tr>`;
@@ -179,9 +179,23 @@ function dash(){const items=S.sess.flatMap(s=>s.items),T=tally(items),seen=Objec
 <div class="card"><h3>Multiple choice vs typed answers</h3><table><tr><th>Type</th><th>Correct</th><th></th><th></th></tr>${row('Multiple choice',T.f.mc)}${row('Typed answer',T.f.fr)}</table></div>
 <div class="card"><h3>Score by quiz</h3>${sess.length?`<div class="trend" aria-label="Score per quiz, oldest to newest">${sess.map(s=>`<div title="${pct(s.items.filter(x=>x.ok).length,s.items.length)}%" style="height:${Math.max(3,pct(s.items.filter(x=>x.ok).length,s.items.length))}%"></div>`).join('')}</div>
 <table style="margin-top:12px"><tr><th>Date</th><th>Score</th><th></th><th>Subjects</th></tr>${[...sess].reverse().map(s=>{const a=s.items.filter(x=>x.ok).length;return `<tr><td>${new Date(s.id).toLocaleDateString()}</td><td>${a} / ${s.items.length}${s.items.length<s.n?' (of '+s.n+')':''}</td><td>${pct(a,s.items.length)}%</td><td class="small muted">${esc(Object.keys(tally(s.items).c).join(', '))}</td></tr>`}).join('')}</table>`:'<p class="muted">Take a quiz and your scores show up here.</p>'}</div>`}
+
+function revItem(q,it,n){const ok=it.ok,mine=it.mine,my=mine==null||mine===''?null:(q.type==='mc'?(q.choices[mine]||mine):mine);
+ const disp=q.type==='mc'?q.atext:(q.disp||q.a),why=q.ex?`<p><b>Why:</b> ${esc(q.ex)}</p>`:q.sol?`<p><b>How it works:</b> ${esc(q.sol)}</p>`:'';
+ return `<div class="card ${ok?'good':'neutral'}" style="margin-bottom:14px"><div class="row" style="margin:0 0 6px"><span class="muted small">${n?n+'.':''} ${ok?'✓ Correct':'✗ Missed'}</span><span class="tag">${esc(q.cat)}</span></div><p class="q" style="margin:6px 0">${esc(q.q)}</p>
+${my!==null?`<p class="small"><b>Your answer:</b> ${esc(my)}</p>`:(it.noans?'':'<p class="muted small">Your answer wasn’t saved for this one.</p>')}<div class="muted small">Correct answer</div><div class="ans" style="font-size:1.2rem">${esc(disp)}</div>${why}
+<div class="row"><button class="btn flag" data-act="rvflag" data-id="${q.id}" aria-pressed="${!!S.flag[q.id]}">${S.flag[q.id]?'⚑ Flagged for later':'⚐ Flag this question'}</button></div></div>`}
+function review(){const sess=S.sess.filter(s=>s.items.length);
+ if(V.rs==='missed'){const qs=Object.keys(S.ans).filter(id=>!S.ans[id].ok).map(id=>Q.find(q=>q.id===id)).filter(Boolean);
+  return `<h1>Questions to practice</h1><p class="muted">Every question your latest answer missed (${qs.length}). Get one right in a later quiz and it drops off this list.</p><div class="row"><button class="btn ghost" data-act="rvback">← All quizzes</button></div>`+(qs.length?qs.map((q,i)=>revItem(q,{ok:false,mine:null,noans:1},i+1)).join(''):'<div class="card muted">Nothing missed right now. Nice!</div>')}
+ const s=sess.find(x=>x.id===V.rs);
+ if(s){const a=s.items.filter(x=>x.ok).length,list=s.items.map((it,i)=>({it,q:Q.find(q=>q.id===it.id),n:i+1})).filter(o=>o.q&&(V.rf!=='missed'||!o.it.ok));
+  return `<h1>Quiz review</h1><p class="muted">${new Date(s.id).toLocaleString()} · ${a} / ${s.items.length} correct (${pct(a,s.items.length)}%)</p><div class="row"><button class="btn ghost" data-act="rvback">← All quizzes</button><button class="btn ${V.rf==='missed'?'ghost':''}" data-act="rvf" data-f="all">All (${s.items.length})</button><button class="btn ${V.rf==='missed'?'':'ghost'}" data-act="rvf" data-f="missed">Missed only (${s.items.length-a})</button></div>`+(list.length?list.map(o=>revItem(o.q,o.it,o.n)).join(''):'<div class="card muted">No missed questions in this quiz.</div>')}
+ const nm=Object.keys(S.ans).filter(id=>!S.ans[id].ok).length;
+ return `<h1>Review</h1><p class="muted">Look back at the questions from past quizzes.</p>`+(nm?`<div class="card"><h3>Questions to practice</h3><p class="muted" style="margin:6px 0 10px">${nm} question${nm>1?'s':''} your latest answer missed, all in one list.</p><button class="btn" data-act="rv" data-s="missed">Review missed questions</button></div>`:'')+(sess.length?[...sess].reverse().map(s=>{const a=s.items.filter(x=>x.ok).length;return `<div class="card"><div class="row" style="margin:0"><div><b>${new Date(s.id).toLocaleString()}</b><div class="muted small">${a} / ${s.items.length} correct (${pct(a,s.items.length)}%)${s.items.length<s.n?' · ended early':''}</div><div class="small muted">${esc(Object.keys(tally(s.items).c).join(', '))}</div></div><button class="btn" style="margin-left:auto" data-act="rv" data-s="${s.id}">Review</button></div></div>`}).join(''):'<div class="card muted">Take a quiz and it will show up here.</div>')}
 function flags(){const ids=Object.keys(S.flag),qs=ids.map(id=>Q.find(q=>q.id===id)).filter(Boolean);
  return `<h1>Flagged questions</h1><p class="muted">Questions to revisit or talk about with an adult.</p>`+(qs.length?qs.map(q=>`<div class="fl"><span class="tag">${esc(q.cat)}</span><p class="q" style="margin:8px 0">${esc(q.q)}</p>${q.type==='mc'?'<div class="small muted">'+Object.entries(q.choices).map(([k,t])=>esc(t)).join('  |  ')+'</div>':''}<div class="ans" style="font-size:1.2rem;margin-top:8px">${esc(q.type==='mc'?q.atext:q.a)}</div>${q.sol?`<p>${esc(q.sol)}</p>`:''}<button class="btn ghost" data-act="unflag" data-id="${q.id}">Remove flag</button></div>`).join(''):'<div class="card muted">Nothing flagged yet. Use the flag button after a question.</div>')}
-function render(keep){const v={home,quiz,done,dash,flags}[V.view]();$('#view').innerHTML=(V.view==='quiz'?'':nav())+v+(V.confirm?modal():'');
+function render(keep){const v={home,quiz,done,dash,flags,review}[V.view]();$('#view').innerHTML=(V.view==='quiz'?'':nav())+v+(V.confirm?modal():'');
  if(V.view==='quiz'&&V.phase==='ask'&&V.qs[V.i].type==='fr'){const t=$('#ft');t&&t.focus({preventScroll:true})}
  if(!keep)$('main').scrollTop=0;if(V.confirm){const k=$('[data-act=keep]');k&&k.focus()}}
 
@@ -196,10 +210,14 @@ function modal(){const n=V.res.length;return `<div class="ov" role="dialog" aria
 function submit(){const q=V.qs[V.i];let ok,mine='';
  if(q.type==='mc'){const c=document.querySelector('input[name=c]:checked');if(!c)return;V.pick=c.value;ok=V.pick===q.a;mine=V.pick+') '+q.choices[V.pick]}
  else{mine=$('#ft').value.trim();if(!mine)return;V.text=mine;ok=grade(q,mine)}
- V.mine=q.type==='fr'?mine:'';V.phase='result';const it={id:q.id,ok,cat:q.cat,type:q.type};V.sess.items.push(it);
+ V.mine=q.type==='fr'?mine:'';V.phase='result';const it={id:q.id,ok,cat:q.cat,type:q.type,mine:q.type==='mc'?V.pick:mine};V.sess.items.push(it);
  S.ans[q.id]={ok,ts:Date.now()};saveCur();render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
- if(a==='go'){V.view=b.dataset.v;render()}
+ if(a==='go'){V.view=b.dataset.v;if(V.view==='review'){V.rs=null;V.rf='all'}render()}
+ else if(a==='rv'){V.rs=b.dataset.s==='missed'?'missed':+b.dataset.s;V.rf='all';V.view='review';render()}
+ else if(a==='rvback'){V.rs=null;render()}
+ else if(a==='rvf'){V.rf=b.dataset.f;render(true)}
+ else if(a==='rvflag'){const id=b.dataset.id;if(S.flag[id])delete S.flag[id];else S.flag[id]=1;save();render(true)}
  else if(a==='n'){V.n=+b.dataset.n;render()}
  else if(a==='cat'){const c=b.dataset.c;V.cats=V.cats.includes(c)?V.cats.filter(x=>x!==c):[...V.cats,c];render()}
  else if(a==='all'){V.cats=V.cats.length===CATS.length?[]:[...CATS];render()}
