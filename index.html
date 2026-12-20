@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Science Bowl Practice</title>
-<meta name="claude:search" content="A practice quiz app for middle school science bowl questions. Students pick 20, 40 or 60 questions and the subjects they feel like, answer multiple choice or typed questions, see the answer with an explanation, flag questions to revisit, jot notes in a side notepad, and track progress on a dashboard. Similar to a flashcard or trivia trainer.">
+<title>Middle School Science Bowl Practice</title>
+<meta name="claude:search" content="A practice quiz app for middle school science bowl questions drawn from the federal OSTI (U.S. Department of Energy National Science Bowl) resources. Students pick 20, 40 or 60 questions and the subjects they feel like, answer multiple choice or typed questions, see the answer with an explanation, flag questions to revisit, jot notes in a side notepad, and track progress on a dashboard. Similar to a flashcard or trivia trainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -141,7 +141,7 @@ const NAV=[['home','Quiz'],['dash','Dashboard'],['flags','Flagged']];
 function nav(){return `<nav aria-label="Main">${NAV.map(([v,t])=>`<button data-act="go" data-v="${v}" aria-current="${V.view===v||(v==='home'&&['quiz','done'].includes(V.view))}">${t}${v==='flags'&&Object.keys(S.flag).length?' ('+Object.keys(S.flag).length+')':''}</button>`).join('')}</nav>`}
 function home(){const seen=Object.keys(S.ans).length;
  const cc=c=>{const t=Q.filter(q=>q.cat===c);return `<button class="chip" data-act="cat" data-c="${esc(c)}" aria-pressed="${V.cats.includes(c)}">${esc(c)}<small>${t.filter(q=>!S.ans[q.id]).length} new</small></button>`};
- return `<h1>Science Bowl Practice</h1><p class="muted">Pick what you feel like today. ${seen} of ${Q.length} questions answered so far.</p>${S.cur?resumeCard():''}
+ return `<h1>Middle School Science Bowl Practice</h1><p class="muted small" style="margin-top:4px">Middle school science questions drawn from the federal OSTI (U.S. Department of Energy National Science Bowl) resources.</p><p class="muted">Pick what you feel like today. ${seen} of ${Q.length} questions answered so far.</p>${S.cur?resumeCard():''}
 <div class="card"><h3>How many questions?</h3><div class="chips" role="radiogroup" aria-label="Number of questions">${[20,40,60].map(n=>`<button class="chip" role="radio" aria-checked="${V.n===n}" aria-pressed="${V.n===n}" data-act="n" data-n="${n}">${n} questions</button>`).join('')}</div></div>
 <div class="card"><h3>Which subjects?</h3><div class="chips">${CATS.map(cc).join('')}</div>
 <div class="row" style="margin-top:6px"><button class="btn ghost" data-act="all">${V.cats.length===CATS.length?'Clear all':'Pick all (mix it up)'}</button></div>
